@@ -1,0 +1,42 @@
+name: enozunu setup
+description: Install enozunu
+
+inputs:
+  version:
+    required: false
+    description: enozunu CLI version to install from GitHub Releases.
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve enozunu version
+      id: version
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+
+        release_tag="${INPUT_VERSION#refs/tags/}"
+        echo "release_tag=${release_tag}" >> "${GITHUB_OUTPUT}"
+
+    - name: Install enozunu
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+      run: |
+        set -euo pipefail
+
+        bin_dir="${RUNNER_TEMP}/enozunu-setup/bin"
+        rm -rf "${bin_dir}"
+        mkdir -p "${bin_dir}"
+
+        installer_args=(--install-dir "${bin_dir}")
+        if [[ -n "${RELEASE_TAG}" ]]; then
+          installer_args=(--version "${RELEASE_TAG}" "${installer_args[@]}")
+        fi
+
+        curl -fsSL https://raw.githubusercontent.com/tooppoo/enozunu/refs/heads/main/install.sh \
+          | sh -s -- "${installer_args[@]}"
+
+        echo "${bin_dir}" >> "${GITHUB_PATH}"
